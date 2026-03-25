@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REMO OS — 팀 전체 분석</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+:root {
+  --ink:#0E0F14; --ink2:#3A3D4A; --ink3:#8A8FA8;
+  --line:#E8EAF2; --bg:#F5F6FA; --white:#FFFFFF;
+  --S:#1D4ED8; --SB:#EFF6FF; --SM:#BFDBFE; --SD:#1E3A8A;
+  --E:#047857; --EB:#ECFDF5; --EM:#A7F3D0; --ED:#064E3B;
+  --I:#B45309; --IB:#FFFBEB; --IM:#FDE68A; --ID:#78350F;
+  --R:#BE185D; --RB:#FDF2F8; --RM:#FBCFE8; --RD:#831843;
+  --danger:#DC2626; --dangerB:#FEF2F2; --dangerM:#FECACA;
+  --success:#16A34A; --successB:#F0FDF4; --successM:#BBF7D0;
+  --warn:#D97706; --warnB:#FFFBEB; --warnM:#FDE68A;
+  --nav-h: 56px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:'Geist',sans-serif;font-size:13px;line-height:1.6;min-height:100vh}
+
+/* NAV */
+.nav{position:fixed;top:0;left:0;right:0;height:var(--nav-h);background:var(--white);border-bottom:1px solid var(--line);z-index:100;display:flex;align-items:center;padding:0 28px;gap:0}
+.nav-logo{font-family:'Instrument Serif',serif;font-size:18px;color:var(--ink);margin-right:32px;white-space:nowrap;letter-spacing:-.01em}
+.nav-logo span{font-style:italic;color:var(--ink3)}
+.nav-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{font-size:12px;padding:5px 14px;border-radius:99px;border:none;background:transparent;color:var(--ink3);cursor:pointer;white-space:nowrap;transition:all .15s;font-weight:500;font-family:'Geist',sans-serif}
+.nav-tab:hover{background:var(--bg);color:var(--ink2)}
+.nav-tab.on{background:var(--ink);color:white}
+
+/* LAYOUT */
+.main{margin-top:var(--nav-h);padding:40px 28px 80px;max-width:1100px;margin-left:auto;margin-right:auto}
+.main{margin-top:var(--nav-h)}
+
+/* PANELS */
+.panel{display:none;padding:40px 28px 80px;max-width:1100px;margin:0 auto}
+.panel.on{display:block}
+
+/* SECTION HEADER */
+.sec-eyebrow{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px}
+.sec-title{font-family:'Instrument Serif',serif;font-size:36px;color:var(--ink);letter-spacing:-.02em;line-height:1.1;margin-bottom:8px}
+.sec-sub{font-size:13px;color:var(--ink3);max-width:600px;line-height:1.65;margin-bottom:32px}
+.sec-divider{height:1px;background:var(--line);margin:36px 0}
+
+/* CARDS */
+.card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card-title{font-family:'Geist Mono',monospace;font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+
+/* INSIGHT BANDS */
+.insight{border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.7;margin-top:12px}
+.insight.blue{background:var(--SB);border:1px solid var(--SM);color:var(--SD)}
+.insight.green{background:var(--EB);border:1px solid var(--EM);color:var(--ED)}
+.insight.amber{background:var(--warnB);border:1px solid var(--warnM);color:#78350F}
+.insight.red{background:var(--dangerB);border:1px solid var(--dangerM);color:var(--danger)}
+.insight strong{font-weight:600}
+
+/* BAR */
+.bar-item{margin-bottom:10px}
+.bar-hd{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.bar-nm{font-weight:500}
+.bar-ct{font-family:'Geist Mono',monospace;font-size:11px;color:var(--ink3)}
+.bar-track{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.bar-sub{font-size:10px;color:var(--ink3);margin-top:2px}
+
+/* HM */
+.hm{border-collapse:separate;border-spacing:3px;width:100%;min-width:500px}
+.hm th{font-family:'Geist Mono',monospace;font-size:10px;color:var(--ink3);font-weight:500;padding:0 8px 10px;text-align:center}
+.hm th:first-child{text-align:left}
+.hm-name{font-size:12px;font-weight:500;padding:4px 10px 4px 0;white-space:nowrap;color:var(--ink)}
+.hm-cell{border-radius:7px;height:30px;text-align:center;vertical-align:middle;font-size:11px;font-weight:600;font-family:'Geist Mono',monospace;transition:opacity .2s}
+
+/* STACK BAR */
+.stack-bar{display:flex;height:12px;border-radius:3px;overflow:hidden;gap:1px}
+.stack-seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700;color:white;font-family:'Geist Mono',monospace;min-width:0;overflow:hidden;transition:width .5s ease}
+
+/* PILL / TAG */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:500;border:1px solid}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:5px;font-family:'Geist Mono',monospace;font-weight:500;margin:1px;background:var(--bg);border:1px solid var(--line);color:var(--ink2)}
+
+/* STAT */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.stat{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+.stat-num{font-family:'Instrument Serif',serif;font-size:32px;line-height:1;margin-bottom:4px}
+.stat-lbl{font-size:11px;color:var(--ink3);line-height:1.4}
+
+/* MEMBER GRID */
+.member-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.member-card{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:all .15s}
+.member-card:hover{border-color:var(--ink3);transform:translateY(-1px)}
+.member-card.selected{border-color:var(--ink);border-width:1.5px}
+.m-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.m-av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.m-name{font-size:13px;font-weight:600;color:var(--ink)}
+.m-dom{font-size:9px;color:var(--ink3);font-family:'Geist Mono',monospace}
+
+/* SHADOW GRID */
+.shadow-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.shadow-card{border-radius:10px;padding:14px;border:1px solid}
+.shadow-title{font-size:12px;font-weight:600;margin-bottom:4px}
+.shadow-desc{font-size:11px;line-height:1.55;margin-bottom:8px}
+.shadow-members{display:flex;flex-wrap:wrap;gap:3px}
+.shadow-chip{font-size:10px;padding:2px 8px;border-radius:99px;border:1px solid;font-weight:500;background:white}
+
+/* TRIGGER */
+.trigger-item{display:grid;grid-template-columns:120px 1fr auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.trigger-item:last-child{border:none}
+.trigger-name{font-size:12px;font-weight:600;color:var(--ink)}
+.trigger-members{display:flex;flex-wrap:wrap;gap:3px}
+.trigger-chip{font-size:10px;padding:1px 7px;border-radius:99px;font-weight:500}
+.trigger-impact{font-size:11px;color:var(--ink3);line-height:1.5;padding:8px 12px;background:var(--bg);border-radius:6px;border-left:2px solid var(--line);margin-top:6px}
+
+/* COVER TABLE */
+.cover-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.cover-tbl th{background:var(--bg);padding:7px 12px;text-align:left;font-size:10px;font-family:'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);border-bottom:1px solid var(--line)}
+.cover-tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.cover-tbl tr:last-child td{border-bottom:none}
+.str-wrap{display:flex;align-items:center;gap:6px}
+.str-track{width:40px;height:5px;background:var(--line);border-radius:3px;overflow:hidden;flex-shrink:0}
+.str-fill{height:100%;border-radius:3px}
+.str-lbl{font-size:10px;color:var(--ink3);font-family:'Geist Mono',monospace}
+
+/* CROSS */
+.cross-card{background:var(--white);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:16px}
+.cross-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:12px}
+.cross-num{font-family:'Geist Mono',monospace;font-size:10px;font-weight:700;padding:3px 9px;border-radius:99px;flex-shrink:0;margin-top:2px}
+.cross-q{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.cross-sub{font-size:11px;color:var(--ink3)}
+.cross-body{display:grid;grid-template-columns:200px 1fr;gap:0}
+.cross-left{padding:16px;border-right:1px solid var(--line)}
+.cross-right{padding:16px}
+.cross-member-row{display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg);border-radius:7px;margin-bottom:5px}
+.cross-av{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+.cross-nm{font-size:11px;font-weight:500;flex:1;color:var(--ink)}
+.cross-dt{font-size:10px;color:var(--ink3);font-family:'Geist Mono',monospace}
+.cross-why{font-size:12px;color:var(--ink2);line-height:1.7;margin-bottom:10px}
+.cross-scenario{background:var(--bg);border-radius:7px;padding:10px 12px;font-size:11px;color:var(--ink3);line-height:1.65;margin-bottom:8px;border-left:2px solid var(--line)}
+.cross-action{padding:8px 12px;border-radius:7px;font-size:11px;line-height:1.5;font-weight:500}
+
+/* NET */
+.net-controls{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.net-btn{font-size:11px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--white);color:var(--ink3);cursor:pointer;transition:all .15s;font-weight:500}
+.net-btn:hover{background:var(--bg)}
+.net-btn.on{background:var(--ink);color:white;border-color:var(--ink)}
+.net-info{font-size:11px;color:var(--ink3);margin-bottom:8px;min-height:18px}
+.net-wrap{background:var(--bg);border-radius:14px;overflow:hidden;position:relative}
+.net-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:11px;color:var(--ink3)}
+.net-leg{display:flex;align-items:center;gap:5px}
+.net-leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.net-leg-line{width:22px;height:2px;flex-shrink:0}
+
+/* NODE PANEL */
+.node-panel{position:absolute;top:12px;right:12px;width:220px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:12px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.node-panel.on{display:block}
+.node-panel-close{position:absolute;top:10px;right:10px;width:20px;height:20px;border:none;background:var(--bg);border-radius:50%;cursor:pointer;font-size:11px;color:var(--ink3);display:flex;align-items:center;justify-content:center}
+.np-name{font-size:15px;font-weight:700;margin-bottom:2px;color:var(--ink)}
+.np-domain{font-size:11px;color:var(--ink3);font-family:'Geist Mono',monospace;margin-bottom:10px}
+.np-row{display:flex;justify-content:space-between;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line)}
+.np-row:last-child{border:none}
+.np-lbl{font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;font-family:'Geist Mono',monospace}
+.np-val{font-size:11px;color:var(--ink);text-align:right;max-width:130px}
+.no-cover-tag{font-size:10px;padding:2px 7px;border-radius:99px;background:var(--dangerB);color:var(--danger);border:1px solid var(--dangerM);font-weight:600}
+
+/* ENV */
+.env-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.env-card{border-radius:10px;padding:14px;border:1px solid}
+.env-title{font-size:12px;font-weight:600;margin-bottom:4px}
+.env-desc{font-size:11px;line-height:1.55;margin-bottom:8px}
+
+/* AXIS */
+.ax-wrap{margin-bottom:14px}
+.ax-lbl{font-size:12px;font-weight:500;margin-bottom:5px;color:var(--ink)}
+.ax-row{display:flex;align-items:center;gap:8px}
+.ax-l{font-size:11px;color:var(--ink3);width:56px;text-align:right;flex-shrink:0}
+.ax-r{font-size:11px;color:var(--ink3);width:56px;flex-shrink:0}
+.ax-track{flex:1;height:22px;background:var(--bg);border-radius:5px;position:relative;overflow:hidden}
+.ax-mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.ax-fl{position:absolute;top:0;bottom:0;right:50%;border-radius:5px 0 0 5px;display:flex;align-items:center;justify-content:flex-end;padding-right:7px;font-size:11px;font-weight:600;color:white}
+.ax-fr{position:absolute;top:0;bottom:0;left:50%;border-radius:0 5px 5px 0;display:flex;align-items:center;padding-left:7px;font-size:11px;font-weight:600;color:white}
+.ax-note{font-size:10px;color:var(--ink3);margin-top:3px;padding:0 64px}
+
+/* MOTIVATION */
+.mot-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mot-row:last-child{border:none}
+.mot-lbl{font-size:12px;font-weight:500;width:80px;flex-shrink:0;color:var(--ink)}
+.mot-chips{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.mot-chip{font-size:10px;padding:2px 8px;border-radius:99px;font-weight:500;border:1px solid}
+.mot-count{font-size:11px;color:var(--ink3);font-family:'Geist Mono',monospace;width:30px;text-align:right;flex-shrink:0}
+
+@media(max-width:700px){
+  .two,.three,.four,.stat-grid,.member-grid,.shadow-grid,.env-grid,.cross-body{grid-template-columns:1fr}
+  .nav-logo{font-size:15px;margin-right:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo">REMO <span>OS</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab on" onclick="showPanel('s1',this)">01 강점</button>
+    <button class="nav-tab" onclick="showPanel('s2',this)">02 단점</button>
+    <button class="nav-tab" onclick="showPanel('s3',this)">03 최적 조건</button>
+    <button class="nav-tab" onclick="showPanel('s4',this)">04 소통·의사결정</button>
+    <button class="nav-tab" onclick="showPanel('s5',this)">05 성장·동기</button>
+    <button class="nav-tab" onclick="showPanel('s6',this)">06 교차 분석</button>
+    <button class="nav-tab" onclick="showPanel('s7',this)">07 관계 네트워크</button>
+  </div>
+</nav>
+
+<!-- ═══ SECTION 1: 강점 ═══ -->
+<div class="panel on" id="s1">
+  <div class="sec-eyebrow">섹션 01</div>
+  <div class="sec-title">팀의 강점</div>
+  <div class="sec-sub">SEIR 4개 도메인에서 팀 전체의 강점 분포와 개인별 패턴을 봅니다. 강점이 어디에 집중되어 있는지, 어디가 비어 있는지가 이 섹션의 핵심입니다.</div>
+
+  <!-- 팀 강점 정리 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">팀 강점 정리</div>
+    <div class="three">
+      <div style="padding:12px;background:var(--SB);border-radius:10px;border:1px solid var(--SM)">
+        <div style="font-size:11px;font-weight:700;color:var(--SD);margin-bottom:4px;font-family:'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.06em">전략적 사고가 두텁다</div>
+        <div style="font-size:12px;color:var(--S);line-height:1.6">8명이 Strategic을 보유. 방향 설정·구조화·데이터 판단이 팀의 핵심 역량.</div>
+      </div>
+      <div style="padding:12px;background:var(--EB);border-radius:10px;border:1px solid var(--EM)">
+        <div style="font-size:11px;font-weight:700;color:var(--ED);margin-bottom:4px;font-family:'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.06em">실행력이 안정적이다</div>
+        <div style="font-size:12px;color:var(--E);line-height:1.6">Executing 7명. 계획을 끝까지 완수하는 패턴이 팀 전반에 있음.</div>
+      </div>
+      <div style="padding:12px;background:var(--bg);border-radius:10px;border:1px solid var(--line)">
+        <div style="font-size:11px;font-weight:700;color:var(--ink2);margin-bottom:4px;font-family:'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.06em">독립 몰입이 강하다</div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.6">8명 독립 집중형. 혼자 깊이 파고드는 작업에서 고품질 결과.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 히트맵 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">팀 강점 히트맵 — SEIR 점수 (최대 20pt)</div>
+    <div style="overflow-x:auto">
+      <table class="hm" id="hm-table"></table>
+    </div>
+    <div class="insight blue" style="margin-top:14px"><strong>R(Relationship) 열 주목:</strong> 쏠·겸을 제외하면 거의 비어 있습니다. 팀의 감정 자본과 관계 관리가 두 사람에게 집중된 구조입니다.</div>
+  </div>
+
+  <!-- 도메인 분포 -->
+  <div class="two" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-title">도메인 팀 합산 점수</div>
+      <div id="domain-sum-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">10pt 이상 보유 인원 (핵심 강점)</div>
+      <div id="domain-cnt-bars"></div>
+      <div class="insight amber" style="margin-top:10px">R을 핵심 강점으로 보유한 팀원은 <strong>쏠(19pt) 단 1명</strong>뿐입니다.</div>
+    </div>
+  </div>
+
+  <!-- 개인 비율 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">팀원별 강점 도메인 비율 — 클릭하면 절대 점수로 전환</div>
+    <div class="member-grid" id="member-cards"></div>
+    <div class="insight blue" style="margin-top:12px">비크(S 69%)·쏠(R 68%)는 단일 도메인에 에너지가 집중되어 있습니다. 이든(E 49%)·로(S 42%)는 두 도메인이 균형 있게 강합니다.</div>
+  </div>
+
+  <!-- 강점 그림자 -->
+  <div class="card">
+    <div class="card-title">강점 그림자 — 강점이 과잉될 때 나타나는 패턴</div>
+    <div class="shadow-grid" id="shadow-grid"></div>
+    <div class="insight amber" style="margin-top:12px">강점 그림자는 의지 부족이나 성격 문제가 아닙니다. 강점이 강할수록 그 강점이 과잉 작동할 때 생기는 자연스러운 부작용입니다.</div>
+  </div>
+</div>
+
+<!-- ═══ SECTION 2: 단점 ═══ -->
+<div class="panel" id="s2">
+  <div class="sec-eyebrow">섹션 02</div>
+  <div class="sec-title">팀의 단점</div>
+  <div class="sec-sub">에너지를 소진시키는 트리거, 팀 내 보완 구조와 공백, 그리고 회복 방식을 봅니다. 취약점은 누군가의 문제가 아니라 팀이 함께 보완해야 할 구조입니다.</div>
+
+  <!-- 팀 단점 정리 -->
+  <div class="two" style="margin-bottom:14px">
+    <div style="background:var(--successB);border:1px solid var(--successM);border-radius:14px;padding:18px">
+      <div style="font-family:'Geist Mono',monospace;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--success);margin-bottom:12px">구조적 강점 (보완 가능)</div>
+      <div id="weakness-good"></div>
+    </div>
+    <div style="background:var(--dangerB);border:1px solid var(--dangerM);border-radius:14px;padding:18px">
+      <div style="font-family:'Geist Mono',monospace;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--danger);margin-bottom:12px">구조적 취약점 (주의 필요)</div>
+      <div id="weakness-bad"></div>
+    </div>
+  </div>
+
+  <!-- 트리거 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">에너지 소진 트리거 — 팀 영향</div>
+    <div id="trigger-list"></div>
+  </div>
+
+  <!-- 보완 관계 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">보완 관계 — 커버하는 사람 → 받는 사람 (강점 도메인 기반)</div>
+    <div style="margin-bottom:14px" id="cover-sections"></div>
+    <!-- 보완 공백 -->
+    <div style="background:var(--dangerB);border:1px solid var(--dangerM);border-radius:10px;padding:16px">
+      <div style="font-size:12px;font-weight:700;color:var(--danger);margin-bottom:6px">보완 공백 — 비크 · 통제상실</div>
+      <div style="font-size:12px;color:#991B1B;line-height:1.7">팀 내 어떤 강점 도메인도 비크의 통제상실 트리거를 직접 커버하지 못합니다. S 강점은 방향을 설정하지만, 비크의 트리거는 방향이 아닌 <strong>의사결정 참여 배제</strong>에서 발동됩니다. 구조와 프로세스 설계로 대응이 필요합니다. 중요한 결정 전 비크에게 먼저 의견을 구하는 규칙이 현실적인 방법입니다.</div>
+    </div>
+  </div>
+
+  <!-- 회복 방식 -->
+  <div class="card">
+    <div class="card-title">회복 방식 — 힘들 때 어떻게 충전하는가</div>
+    <div class="two">
+      <div>
+        <div style="position:relative;height:180px"><canvas id="rec-chart"></canvas></div>
+        <div id="rec-legend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:11px;color:var(--ink3)"></div>
+      </div>
+      <div id="rec-detail"></div>
+    </div>
+    <div class="insight amber"><strong>9명이 독립 회복형</strong>입니다. 힘들 때 팀에 신호를 보내지 않고 혼자 처리합니다. "힘들면 말해"는 이 팀에서 잘 통하지 않습니다. 정기 1:1에서 먼저 묻는 구조가 필요합니다.</div>
+  </div>
+</div>
+
+<!-- ═══ SECTION 3: 최적 조건 ═══ -->
+<div class="panel" id="s3">
+  <div class="sec-eyebrow">섹션 03</div>
+  <div class="sec-title">최적 조건</div>
+  <div class="sec-sub">팀원들이 가장 잘 작동하는 업무 환경과 팀 문화 선호를 봅니다. 개인의 최적 조건을 알면 역할 배치와 팀 환경 설계를 더 정확하게 할 수 있습니다.</div>
+
+  <!-- 업무 환경 선호 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">업무 환경 선호 분포</div>
+    <div class="env-grid" id="env-grid"></div>
+    <div class="insight blue" style="margin-top:12px">독립 구조형(8명)이 팀의 기본 패턴입니다. 혼자 깊이 집중하되 명확한 구조 안에서 움직이는 걸 선호합니다. 오픈된 협업 환경보다 개인 집중 시간 + 명확한 방향이 더 효과적입니다.</div>
+  </div>
+
+  <!-- 팀 문화 선호 -->
+  <div class="card">
+    <div class="card-title">팀 문화 선호 요약</div>
+    <div id="culture-grid"></div>
+  </div>
+</div>
+
+<!-- ═══ SECTION 4: 소통·의사결정 ═══ -->
+<div class="panel" id="s4">
+  <div class="sec-eyebrow">섹션 04</div>
+  <div class="sec-title">소통·의사결정</div>
+  <div class="sec-sub">정보를 어떻게 주고받는지, 결정을 어떻게 내리는지, 피드백을 어떻게 주고받는지를 봅니다. 같은 팀도 소통 방식이 다릅니다.</div>
+
+  <!-- 소통 축 -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">소통 채널·방식·초점 분포</div>
+    <div id="comm-axes"></div>
+    <div class="insight amber"><strong>주목:</strong> 막스·겸·조이(맥락풍부형)에게 핵심만 던지면 "왜?"가 채워지지 않아 답답함을 느낍니다. 이 세 사람에게는 배경 한 줄을 추가하세요.</div>
+  </div>
+
+  <!-- 의사결정 + 협업 -->
+  <div class="two" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-title">의사결정 방식</div>
+      <div style="position:relative;height:150px"><canvas id="dec-chart"></canvas></div>
+      <div id="dec-legend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:11px;color:var(--ink3)"></div>
+      <div class="insight amber" style="margin-top:10px"><strong>데이터 중심(7명) vs 직관 실행(3명).</strong> 회의 시작 전 "이번 결정은 빠르게 vs 데이터 더 보고"를 먼저 합의하세요.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">협업 유형</div>
+      <div style="position:relative;height:150px"><canvas id="collab-chart"></canvas></div>
+      <div id="collab-legend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:11px;color:var(--ink3)"></div>
+      <div class="insight blue" style="margin-top:10px">주도형(로·이든·브루노)이 방향을 잡으면 지원형(7명)이 실행으로 연결. 독립형(비크·유진)은 별도 작업이 효율적.</div>
+    </div>
+  </div>
+
+  <!-- 피드백 방식 -->
+  <div class="card">
+    <div class="card-title">피드백 방식 — 줄 때 / 받을 때 / 인정할 때</div>
+    <div id="feedback-grid"></div>
+  </div>
+</div>
+
+<!-- ═══ SECTION 5: 성장·동기 ═══ -->
+<div class="panel" id="s5">
+  <div class="sec-eyebrow">섹션 05</div>
+  <div class="sec-title">성장·동기</div>
+  <div class="sec-sub">무엇이 이 팀원을 움직이게 하는지, 어떻게 배우는지, 실패를 어떻게 처리하는지를 봅니다. 동기와 성장 방식을 알면 장기적인 팀 운영과 개인 개발 방향이 보입니다.</div>
+
+  <div class="two" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-title">동기 유형</div>
+      <div style="position:relative;height:160px"><canvas id="mot-chart"></canvas></div>
+      <div id="mot-legend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:11px;color:var(--ink3)"></div>
+      <div class="insight green" style="margin-top:10px">팀 전원 내재적 동기 기반. 목적이 명확하고 성장이 보일 때 최고 퍼포먼스. 외부 보상보다 의미와 자율성이 더 효과적.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">학습 유형</div>
+      <div style="position:relative;height:160px"><canvas id="learn-chart"></canvas></div>
+      <div id="learn-legend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:11px;color:var(--ink3)"></div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="card-title">배움 트리거 + 인정 유형</div>
+      <div id="learn-trigger-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">실패 처리 방식</div>
+      <div id="failure-grid"></div>
+      <div class="insight amber" style="margin-top:10px">분석형(6명)이 많아 실패 후 원인 분석에 오래 머무는 패턴이 있습니다. 팀 차원에서 "분석 → 실행"으로 빠르게 전환하는 구조가 필요합니다.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SECTION 6: 교차 분석 ═══ -->
+<div class="panel" id="s6">
+  <div class="sec-eyebrow">섹션 06</div>
+  <div class="sec-title">교차 분석</div>
+  <div class="sec-sub">단일 지표로는 보이지 않는 패턴입니다. 두 변수가 만났을 때 비로소 "우리 팀이 왜 이런 상황을 반복하는가"가 설명됩니다.</div>
+
+  <div id="cross-cards"></div>
+</div>
+
+<!-- ═══ SECTION 7: 관계 네트워크 맵 ═══ -->
+<div class="panel" id="s7">
+  <div class="sec-eyebrow">섹션 07</div>
+  <div class="sec-title">관계 네트워크 맵</div>
+  <div class="sec-sub">섹션 1~5에서 개별적으로 다룬 강점·취약·보완·소통 관계를 한 화면에서 탐색합니다. 노드를 클릭하면 해당 팀원의 전체 프로파일이 열립니다.</div>
+
+  <div class="net-controls" id="net-filters">
+    <button class="net-btn on" data-t="all">전체 보기</button>
+    <button class="net-btn" data-t="synergy">강점 시너지</button>
+    <button class="net-btn" data-t="cover">취약 보완</button>
+    <button class="net-btn" data-t="trigger">트리거 충돌</button>
+    <button class="net-btn" data-t="comm">소통 불일치</button>
+    <button class="net-btn" data-t="collab">협업 시너지</button>
+  </div>
+  <div class="net-info" id="net-info">노드를 클릭하면 해당 팀원의 프로파일이 열립니다</div>
+  <div class="net-wrap" style="height:480px">
+    <svg id="net-svg" width="100%" height="100%"></svg>
+    <div class="node-panel" id="node-panel">
+      <button class="node-panel-close" onclick="closeNodePanel()">✕</button>
+      <div id="np-content"></div>
+    </div>
+  </div>
+  <div class="net-legend">
+    <div class="net-leg"><div class="net-leg-dot" style="background:#EFF6FF;border:1.5px solid #2563EB"></div>Strategic</div>
+    <div class="net-leg"><div class="net-leg-dot" style="background:#ECFDF5;border:1.5px solid #059669"></div>Executing</div>
+    <div class="net-leg"><div class="net-leg-dot" style="background:#FFFBEB;border:1.5px solid #D97706"></div>Influencing</div>
+    <div class="net-leg"><div class="net-leg-dot" style="background:#FDF2F8;border:1.5px solid #DB2777"></div>Relationship</div>
+    <div class="net-leg" style="margin-left:8px"><div class="net-leg-line" style="background:#059669"></div>강점 시너지</div>
+    <div class="net-leg"><div class="net-leg-line" style="background:#7C3AED"></div>취약 보완</div>
+    <div class="net-leg"><div class="net-leg-line" style="background:#DC2626;border-top:2px dashed #DC2626;height:0"></div>트리거 충돌</div>
+    <div class="net-leg"><div class="net-leg-line" style="background:#D97706;border-top:1px dashed #D97706;height:0"></div>소통 불일치</div>
+    <div class="net-leg"><div class="net-leg-line" style="background:#2563EB"></div>협업 시너지</div>
+  </div>
+  <div class="insight blue" style="margin-top:12px"><strong>추천 탐색 순서:</strong> 강점 시너지 → 취약 보완 → 트리거 충돌. 팀이 잘 작동하는 구조를 먼저 보고, 주의할 지점을 보는 게 맥락 이해에 좋습니다.</div>
+</div>
+
+<script>
+/* ═══ 데이터 ═══ */
+const SC='#2563EB',EC='#059669',IC='#D97706',RC='#DB2777';
+const SB='#EFF6FF',EB='#ECFDF5',IB='#FFFBEB',RB='#FDF2F8';
+const SM='#BFDBFE',EM='#A7F3D0',IM='#FDE68A',RM='#FBCFE8';
+const SD='#1E3A8A',ED='#064E3B',ID='#78350F',RD='#831843';
+
+const members = [
+  {name:'로',    s:13,e:12,i:4, r:2,  domC:SC,domB:SB,domM:SM, dom:'S',
+   trigger:['갈등'], reaction:'내부화(강함)', recovery:'독립', shadow:'과잉 분석형',
+   comm:'간결·비동기', dec:'데이터', collab:'주도', mot:'내재적+문제해결', learn:'실전형',
+   learnTrig:'한계', recog:'결과 인정형', failure:'분석형', env:'독립구조형',
+   max:'구조가 명확하고 혼자 깊이 파고들 수 있는 환경', cover:'쏠·겸에게 커버받음'},
+  {name:'정우',  s:5, e:8, i:12,r:2,  domC:IC,domB:IB,domM:IM, dom:'I',
+   trigger:['모호함'], reaction:'내부화+확인강박', recovery:'독립', shadow:'과잉 아이디어형',
+   comm:'간결·비동기', dec:'데이터', collab:'지원', mot:'내재적+탐구', learn:'탐구형',
+   learnTrig:'자극', recog:'결과 인정형', failure:'분석형', env:'독립구조형',
+   max:'역할이 명확하고 아이디어를 자유롭게 제안할 수 있는 환경', cover:'비크·로·이든에게 커버받음'},
+  {name:'막스',  s:9, e:11,i:4, r:4,  domC:EC,domB:EB,domM:EM, dom:'E',
+   trigger:['모호함'], reaction:'내부화(강함)', recovery:'관계', shadow:'과잉 실행형',
+   comm:'맥락풍부·혼합', dec:'합의', collab:'지원', mot:'내재적+관계', learn:'구조형',
+   learnTrig:'관계', recog:'발전 인정형', failure:'수용형', env:'협력구조형',
+   max:'팀과 함께 명확한 목표를 향해 체계적으로 실행하는 환경', cover:'비크·로·이든에게 커버받음'},
+  {name:'브루노', s:4, e:8, i:16,r:4,  domC:IC,domB:IB,domM:IM, dom:'I',
+   trigger:['과부하'], reaction:'회피형', recovery:'독립', shadow:'과잉 아이디어형',
+   comm:'간결·비동기', dec:'직관', collab:'주도', mot:'내재적+도전', learn:'실전형',
+   learnTrig:'도전', recog:'결과 인정형', failure:'재도전형', env:'독립구조형',
+   max:'자유롭게 아이디어를 실험하고 영향을 확인할 수 있는 환경', cover:'이든·로·막스에게 커버받음'},
+  {name:'비크',  s:18,e:3, i:4, r:1,  domC:SC,domB:SB,domM:SM, dom:'S',
+   trigger:['통제상실'], reaction:'최소공유형', recovery:'독립', shadow:'과잉 분석형',
+   comm:'간결·비동기', dec:'직관', collab:'독립', mot:'내재적+자기확신', learn:'탐구형',
+   learnTrig:'자극', recog:'비공개 인정형', failure:'분석형', env:'독립자율형',
+   max:'자율적으로 문제를 정의하고 해결할 수 있는 환경', cover:'커버 없음', noCover:true},
+  {name:'유진',  s:11,e:7, i:11,r:3,  domC:SC,domB:SB,domM:SM, dom:'S·I',
+   trigger:['모호함'], reaction:'외부화+회피 혼재', recovery:'독립', shadow:'과잉 아이디어+분석형',
+   comm:'간결·비동기', dec:'데이터', collab:'독립', mot:'내재적+자기확신', learn:'탐구형',
+   learnTrig:'자극', recog:'비공개 인정형', failure:'분석형', env:'독립구조형',
+   max:'자율적으로 방향을 설정하고 결과를 만들 수 있는 환경', cover:'비크·로에게 커버받음'},
+  {name:'조이',  s:9, e:9, i:2, r:1,  domC:SC,domB:SB,domM:SM, dom:'S·E',
+   trigger:['인정부재'], reaction:'내부화(강함)', recovery:'독립', shadow:'과잉 실행형',
+   comm:'맥락풍부·비동기', dec:'데이터', collab:'지원', mot:'내재적+문제해결', learn:'구조형',
+   learnTrig:'관계', recog:'과정 인정형', failure:'분석형', env:'협력유연형',
+   max:'팀과 협력하며 체계적으로 문제를 해결하는 환경', cover:'브루노·정우·겸·리야에게 커버받음'},
+  {name:'리야',  s:3, e:10,i:10,r:3,  domC:EC,domB:EB,domM:EM, dom:'E·I',
+   trigger:['과부하'], reaction:'외부화+소통단절', recovery:'독립', shadow:'과잉 아이디어형',
+   comm:'간결·비동기', dec:'직관', collab:'지원', mot:'내재적+사람', learn:'실전형',
+   learnTrig:'도전', recog:'결과 인정형', failure:'재도전형', env:'독립구조형',
+   max:'자율적으로 실행하고 팀에 영향을 줄 수 있는 환경', cover:'이든·로·막스에게 커버받음'},
+  {name:'겸',   s:1, e:3, i:10,r:8,  domC:IC,domB:IB,domM:IM, dom:'I·R',
+   trigger:['모호함','갈등'], reaction:'내부화+외부화 혼재', recovery:'독립', shadow:'과잉 관계형',
+   comm:'맥락풍부·비동기', dec:'데이터', collab:'지원', mot:'내재적+소통', learn:'협력형',
+   learnTrig:'관계', recog:'과정 인정형', failure:'수용형', env:'협력구조형',
+   max:'팀과 긴밀하게 소통하며 방향이 명확한 환경', cover:'비크·로(모호함) / 쏠(갈등)에게 커버받음'},
+  {name:'쏠',   s:0, e:4, i:5, r:19, domC:RC,domB:RB,domM:RM, dom:'R',
+   trigger:['과부하','갈등'], reaction:'회피+내부화 혼재', recovery:'독립', shadow:'과잉 관계형',
+   comm:'간결·비동기', dec:'합의', collab:'지원', mot:'내재적+함께', learn:'협력형',
+   learnTrig:'관계', recog:'과정 인정형', failure:'수용형', env:'독립구조형',
+   max:'팀과 신뢰 기반으로 함께 일하는 환경, 업무량 관리 가능한 상황', cover:'이든·로·막스(과부하) / 겸(갈등)에게 커버받음'},
+  {name:'이든',  s:12,e:19,i:7, r:1,  domC:EC,domB:EB,domM:EM, dom:'E',
+   trigger:['모호함'], reaction:'내부화', recovery:'독립', shadow:'과잉 실행형',
+   comm:'간결·비동기', dec:'데이터', collab:'주도', mot:'내재적+성장', learn:'실전형',
+   learnTrig:'한계', recog:'결과 인정형', failure:'분석형', env:'독립구조형',
+   max:'방향이 명확하고 혼자 깊이 실행할 수 있는 환경', cover:'비크·로에게 커버받음'},
+];
+
+/* ═══ 네비게이션 ═══ */
+function showPanel(id, btn) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  btn.classList.add('on');
+  window.scrollTo(0,0);
+}
+
+/* ═══ 섹션 1: 강점 ═══ */
+// 히트맵
+(function(){
+  let h=`<thead><tr><th style="text-align:left;padding-bottom:10px">이름</th><th style="color:${SC}">S · 전략</th><th style="color:${EC}">E · 실행</th><th style="color:${IC}">I · 영향</th><th style="color:${RC}">R · 관계</th></tr></thead><tbody>`;
+  members.forEach(m=>{
+    function c(v,col){const a=v>=10?'dd':v>=6?'88':'22';return`<td class="hm-cell" style="background:${col}${a};color:${v>=6?'white':col}">${v}</td>`}
+    h+=`<tr><td class="hm-name">${m.name}</td>${c(m.s,SC)}${c(m.e,EC)}${c(m.i,IC)}${c(m.r,RC)}</tr>`;
+  });
+  document.getElementById('hm-table').innerHTML=h+'</tbody>';
+})();
+
+// 도메인 합산
+(function(){
+  const doms=[{k:'s',l:'Strategic',c:SC},{k:'e',l:'Executing',c:EC},{k:'i',l:'Influencing',c:IC},{k:'r',l:'Relationship',c:RC}];
+  const mxS=Math.max(...doms.map(d=>members.reduce((a,m)=>a+m[d.k],0)));
+  document.getElementById('domain-sum-bars').innerHTML=doms.map(d=>{
+    const t=members.reduce((a,m)=>a+m[d.k],0);
+    return`<div class="bar-item"><div class="bar-hd"><span class="bar-nm" style="color:${d.c}">${d.l}</span><span class="bar-ct">${t}pt</span></div><div class="bar-track"><div class="bar-fill" style="width:${t/mxS*100}%;background:${d.c}"></div></div></div>`;
+  }).join('');
+  document.getElementById('domain-cnt-bars').innerHTML=doms.map(d=>{
+    const cnt=members.filter(m=>m[d.k]>=10).length;
+    return`<div class="bar-item"><div class="bar-hd"><span class="bar-nm" style="color:${d.c}">${d.l}</span><span class="bar-ct">${cnt}명</span></div><div class="bar-track"><div class="bar-fill" style="width:${cnt/11*100}%;background:${d.c}"></div></div><div class="bar-sub">10pt 이상 = 핵심 강점</div></div>`;
+  }).join('');
+})();
+
+// 멤버 카드
+let memberMode='pct';
+function renderMemberCards(){
+  const grid=document.getElementById('member-cards');
+  grid.innerHTML=members.map(m=>{
+    const t=m.s+m.e+m.i+m.r,mx=Math.max(m.s,m.e,m.i,m.r);
+    const ps=Math.round(m.s/t*100),pe=Math.round(m.e/t*100),pi=Math.round(m.i/t*100),pr=Math.round(m.r/t*100);
+    const top=m.s===mx?'S':m.e===mx?'E':m.i===mx?'I':'R';
+    let inner=memberMode==='pct'
+      ?`<div class="stack-bar" style="margin-bottom:5px">
+          ${ps>0?`<div class="stack-seg" style="width:${ps}%;background:${SC}">${ps>=14?ps+'%':''}</div>`:''} 
+          ${pe>0?`<div class="stack-seg" style="width:${pe}%;background:${EC}">${pe>=14?pe+'%':''}</div>`:''} 
+          ${pi>0?`<div class="stack-seg" style="width:${pi}%;background:${IC}">${pi>=14?pi+'%':''}</div>`:''} 
+          ${pr>0?`<div class="stack-seg" style="width:${pr}%;background:${RC}">${pr>=14?pr+'%':''}</div>`:''} 
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:3px;font-size:9px;color:#8A8FA8"><span>S ${ps}%</span><span>E ${pe}%</span><span>I ${pi}%</span><span>R ${pr}%</span></div>`
+      :[[m.s,SC,'S'],[m.e,EC,'E'],[m.i,IC,'I'],[m.r,RC,'R']].map(([v,c,l])=>`
+        <div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">
+          <span style="font-size:9px;font-weight:700;color:${c};width:10px;font-family:'Geist Mono',monospace">${l}</span>
+          <div style="flex:1;height:4px;background:#E8EAF2;border-radius:2px;overflow:hidden"><div style="width:${v/20*100}%;height:100%;background:${c};border-radius:2px"></div></div>
+          <span style="font-size:9px;color:#8A8FA8;width:16px;text-align:right;font-family:'Geist Mono',monospace">${v}</span>
+        </div>`).join('');
+    return`<div class="member-card" onclick="memberMode=memberMode==='pct'?'abs':'pct';renderMemberCards()">
+      <div class="m-head">
+        <div class="m-av" style="background:${m.domB};color:${m.domC}">${m.name[0]}</div>
+        <div><div class="m-name">${m.name}</div><div class="m-dom">${top} ${mx}pt</div></div>
+      </div>
+      ${inner}
+    </div>`;
+  }).join('');
+}
+renderMemberCards();
+
+// 강점 그림자
+const shadows=[
+  {type:'과잉 분석형', color:SC, colorB:SB, colorM:SM, colorD:SD,
+   desc:'분석과 계획에 너무 오래 머물다 실행이 늦어지거나 완벽주의로 공유를 안 하는 패턴',
+   members:['비크','로','유진']},
+  {type:'과잉 실행형', color:EC, colorB:EB, colorM:EM, colorD:ED,
+   desc:'완성도와 완성 속도에 집착해 팀원에게 압박을 주거나 자책이 심해지는 패턴',
+   members:['이든','막스','조이']},
+  {type:'과잉 아이디어형', color:IC, colorB:IB, colorM:IM, colorD:ID,
+   desc:'아이디어를 너무 많이 생성하거나, 완성 전에 새 아이디어로 넘어가는 패턴',
+   members:['브루노','정우','리야']},
+  {type:'과잉 관계형', color:RC, colorB:RB, colorM:RM, colorD:RD,
+   desc:'관계 유지를 위해 자신의 의견이나 한계를 묻어두고, 팀 분위기를 위해 과도하게 희생하는 패턴',
+   members:['쏠','겸']},
+  {type:'과잉 아이디어+분석형', color:SC, colorB:SB, colorM:SM, colorD:SD,
+   desc:'아이디어도 많고 전략도 많아 어디에 집중해야 할지 분산되는 패턴',
+   members:['유진']},
+];
+document.getElementById('shadow-grid').innerHTML=shadows.slice(0,4).map(s=>`
+<div class="shadow-card" style="background:${s.colorB};border-color:${s.colorM}">
+  <div class="shadow-title" style="color:${s.colorD}">${s.type}</div>
+  <div class="shadow-desc" style="color:${s.color};opacity:.85">${s.desc}</div>
+  <div class="shadow-members">
+    ${s.members.map(nm=>`<span class="shadow-chip" style="color:${s.color};border-color:${s.colorM}">${nm}</span>`).join('')}
+  </div>
+</div>`).join('');
+
+/* ═══ 섹션 2: 단점 ═══ */
+document.getElementById('weakness-good').innerHTML=`
+<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,.06)"><div style="font-size:12px;font-weight:600;color:#14532D;margin-bottom:2px">보완 관계가 작동한다</div><div style="font-size:11px;color:#166534;line-height:1.55">S/E/I/R 강점이 서로의 취약점을 커버하는 구조가 존재. 의식적으로 활용하면 효과적.</div></div>
+<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,.06)"><div style="font-size:12px;font-weight:600;color:#14532D;margin-bottom:2px">갈등 조율자가 있다</div><div style="font-size:11px;color:#166534;line-height:1.55">정우·막스·리야·겸(조율형)이 갈등 상황을 중재하는 역할을 자연스럽게 맡음.</div></div>
+<div><div style="font-size:12px;font-weight:600;color:#14532D;margin-bottom:2px">팀 감정 자본 보유자가 있다</div><div style="font-size:11px;color:#166534;line-height:1.55">쏠(R 19pt)·겸(R 8pt)이 팀의 관계와 감정 온도를 유지하는 역할을 담당.</div></div>`;
+
+document.getElementById('weakness-bad').innerHTML=`
+<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,.06)"><div style="font-size:12px;font-weight:600;color:#7F1D1D;margin-bottom:2px">Relationship이 2명에게 집중</div><div style="font-size:11px;color:#991B1B;line-height:1.55">쏠·겸 번아웃 시 팀 심리 안전감 급락. 팀 감정 자본의 단일 장애점 구조.</div></div>
+<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,.06)"><div style="font-size:12px;font-weight:600;color:#7F1D1D;margin-bottom:2px">번아웃 신호 시스템이 없다</div><div style="font-size:11px;color:#991B1B;line-height:1.55">9명 독립 회복형 + 내부화 패턴. 힘들어도 말하지 않아 번아웃이 예고 없이 터짐.</div></div>
+<div><div style="font-size:12px;font-weight:600;color:#7F1D1D;margin-bottom:2px">방향 모호함에 집단 취약</div><div style="font-size:11px;color:#991B1B;line-height:1.55">모호함 7명 1위 트리거. 방향 전환 시 팀 에너지 동시 하락하는 구조.</div></div>`;
+
+// 트리거
+const triggers=[
+  {name:'모호함', cnt:7, names:'정우·막스·유진·겸·이든·조이(2위)', c:'#B45309', cb:'#FFFBEB',
+   impact:'방향이 바뀌거나 불명확해지면 이 7명의 에너지가 동시에 떨어집니다. 팀 퍼포먼스 단기 급락의 가장 흔한 원인.'},
+  {name:'과부하', cnt:3, names:'브루노·리야·쏠', c:'#EA580C', cb:'#FFF7ED',
+   impact:'일이 한꺼번에 쏟아지면 브루노는 회피, 리야는 소통 단절, 쏠은 팀 감정 관리까지 중단됩니다. 세 가지 문제가 동시에 발생.'},
+  {name:'갈등', cnt:3, names:'로·겸·쏠', c:'#DC2626', cb:'#FEF2F2',
+   impact:'팀 내 마찰이 생기면 로는 직접 직면하고, 겸·쏠은 회피합니다. 방향이 반대라 갈등이 해소되지 않고 지속되는 구조.'},
+  {name:'통제상실', cnt:1, names:'비크', c:'#7C3AED', cb:'#F5F3FF',
+   impact:'결정 과정에서 배제되면 비크의 S 강점 전체가 봉쇄됩니다. 팀이 가장 전략적인 시각을 잃게 되는 구조.'},
+  {name:'인정부재', cnt:1, names:'조이', c:'#DB2777', cb:'#FDF2F8',
+   impact:'조이의 기여가 보이지 않으면 실행 완성도가 떨어집니다. "수고했어"보다 "네가 한 ○○이 이 결과를 만들었어"가 필요.'},
+];
+
+document.getElementById('trigger-list').innerHTML=triggers.map(t=>`
+<div class="trigger-item" style="display:block;padding:12px 0">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+    <span style="font-size:13px;font-weight:700;color:${t.c};min-width:70px">${t.name}</span>
+    <div class="trigger-members">${t.names.split('·').map(n=>`<span class="trigger-chip" style="background:${t.cb};color:${t.c};border:1px solid ${t.c}30">${n}</span>`).join('')}</div>
+    <span style="font-family:'Geist Mono',monospace;font-size:10px;color:#8A8FA8;margin-left:auto">${t.cnt}명</span>
+  </div>
+  <div class="trigger-impact">${t.impact}</div>
+</div>`).join('');
+
+// 보완 관계
+const coverGroups=[
+  {label:'S 강점 → 모호함', c:SC, cb:SB, cm:SM,
+   arrows:[
+     {from:'비크',to:'정우',str:3,why:'비크 S18 → 정우 모호함. 팀 내 최고 S. 비크가 방향을 명확히 하면 정우의 확인강박 즉시 해소.'},
+     {from:'비크',to:'막스',str:3,why:'비크 S18 → 막스 모호함. 막스는 협력구조형이라 비크의 방향이 공유될 때 바로 실행으로 연결.'},
+     {from:'비크',to:'겸', str:3,why:'비크 S18 → 겸 모호함 공동 1위. 겸의 에너지 소진 절반 해소 가능.'},
+     {from:'로',  to:'정우',str:3,why:'로 S13 → 정우 모호함. 로의 주도형 패턴이 자연스럽게 방향 신호 제공.'},
+     {from:'이든',to:'정우',str:2,why:'이든 S12 → 정우 모호함. 실행 방향을 명확히 할 때 정우 에너지 유지.'},
+     {from:'로',  to:'막스',str:2,why:'로 S13 → 막스 모호함. 로·막스 주도+지원 관계에서 자연스럽게 발생.'},
+     {from:'이든',to:'막스',str:2,why:'이든 S12 → 막스 모호함.'},
+     {from:'로',  to:'겸', str:2,why:'로 S13 → 겸 모호함. 로·겸 강점 시너지 관계에서 자연스럽게 전달.'},
+   ]},
+  {label:'E 강점 → 과부하', c:EC, cb:EB, cm:EM,
+   arrows:[
+     {from:'이든',to:'브루노',str:3,why:'이든 E19 → 브루노 과부하. 이든이 실행 분담 시 브루노 과부하 감소. 브루노는 I 강점에 집중.'},
+     {from:'이든',to:'리야',  str:3,why:'이든 E19 → 리야 과부하. 이든의 실행 분담이 리야의 소통 단절 패턴도 방지.'},
+     {from:'이든',to:'쏠',   str:3,why:'이든 E19 → 쏠 과부하. 가장 중요한 보완. 쏠 에너지 보호 = 팀 감정 자본 보호.'},
+     {from:'로',  to:'브루노',str:2,why:'로 E12 → 브루노 과부하. 이든 과부하 시 대체 보완자.'},
+     {from:'로',  to:'쏠',   str:2,why:'로 E12 → 쏠 과부하.'},
+     {from:'막스',to:'브루노',str:2,why:'막스 E11 → 브루노 과부하. 협력구조형 막스가 자연스럽게 업무 분담.'},
+     {from:'막스',to:'쏠',   str:2,why:'막스 E11 → 쏠 과부하.'},
+   ]},
+  {label:'R 강점 → 갈등', c:RC, cb:RB, cm:RM,
+   arrows:[
+     {from:'쏠',to:'로',str:3,why:'쏠 R19 → 로 갈등. 쏠이 팀 분위기 유지 시 로의 갈등 트리거 발동 빈도 감소. 예방적 커버.'},
+     {from:'쏠',to:'겸',str:2,why:'쏠 R19 → 겸 갈등 공동 1위. 쏠이 팀 긴장을 완화하면 겸의 갈등 중재 부담 감소.'},
+     {from:'겸',to:'로',str:2,why:'겸 R8+I10 → 로 갈등. 쏠 과부하 시 대체 커버자. I 강점으로 소통+관계 조합 중재.'},
+   ]},
+  {label:'I 강점 → 인정부재', c:IC, cb:IB, cm:IM,
+   arrows:[
+     {from:'브루노',to:'조이',str:3,why:'브루노 I16 → 조이 인정부재. 브루노의 Influencing이 자연스럽게 팀원 기여 표현. 가장 강력한 커버.'},
+     {from:'정우',  to:'조이',str:2,why:'정우 I12 → 조이 인정부재.'},
+     {from:'겸',    to:'조이',str:2,why:'겸 I10 → 조이 인정부재. 겸의 과정 중심 소통이 과정 인정형인 조이에게 잘 맞음.'},
+     {from:'리야',  to:'조이',str:2,why:'리야 I10 → 조이 인정부재.'},
+   ]},
+];
+
+document.getElementById('cover-sections').innerHTML=coverGroups.map(g=>`
+<div style="margin-bottom:16px">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <span style="display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:99px;font-size:11px;font-weight:600;background:${g.cb};color:${g.c};border:1px solid ${g.cm}">${g.label}</span>
+    <span style="font-size:11px;color:#8A8FA8">${g.arrows.length}개 화살표</span>
+  </div>
+  <table class="cover-tbl">
+    <thead><tr><th>커버 관계</th><th>강도</th><th>근거</th></tr></thead>
+    <tbody>${g.arrows.map(a=>`
+    <tr>
+      <td><span style="font-weight:600;color:${g.c}">${a.from}</span><span style="color:#8A8FA8;margin:0 6px">→</span><span style="font-weight:600;color:#0E0F14">${a.to}</span></td>
+      <td><div class="str-wrap"><div class="str-track"><div class="str-fill" style="width:${a.str/3*100}%;background:${g.c}"></div></div><span class="str-lbl">${a.str===3?'강':'중'}</span></div></td>
+      <td style="font-size:11px;color:#8A8FA8;line-height:1.55">${a.why}</td>
+    </tr>`).join('')}
+    </tbody>
+  </table>
+</div>`).join('');
+
+// 회복 방식
+const recData=[{l:'독립 회복형',v:9,c:SC,names:'로·정우·브루노·비크·유진·이든·조이·리야·쏠',desc:'혼자 조용히 에너지를 충전. 힘들 때 팀에 신호를 거의 보내지 않음.'},{l:'관계 회복형',v:1,c:RC,names:'막스',desc:'신뢰하는 사람과 대화하며 회복. 팀 내 유일한 관계 회복형.'},{l:'활동 회복형',v:1,c:EC,names:'리야(일부)',desc:'움직이고 행동하면서 충전.'}];
+new Chart(document.getElementById('rec-chart'),{type:'doughnut',data:{labels:recData.map(d=>d.l),datasets:[{data:recData.map(d=>d.v),backgroundColor:recData.map(d=>d.c),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'65%'}});
+document.getElementById('rec-legend').innerHTML=recData.map(d=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:${d.c};flex-shrink:0"></span>${d.l} ${d.v}명</span>`).join('');
+document.getElementById('rec-detail').innerHTML=recData.map(d=>`
+<div style="padding:10px;background:#F5F6FA;border-radius:8px;margin-bottom:8px">
+  <div style="font-size:11px;font-weight:600;color:${d.c};margin-bottom:3px">${d.l} · ${d.v}명</div>
+  <div style="font-size:11px;color:#3A3D4A;margin-bottom:4px;line-height:1.5">${d.desc}</div>
+  <div style="font-size:10px;color:#8A8FA8">${d.names}</div>
+</div>`).join('');
+
+/* ═══ 섹션 3: 최적 조건 ═══ */
+const envTypes=[
+  {type:'독립 구조형', color:SC, colorB:SB, colorM:SM, colorD:SD,
+   desc:'혼자 집중 + 명확한 계획·구조 선호. 가장 많은 8명이 해당.',
+   members:['로','정우','브루노','비크','유진','리야','쏠','이든'],
+   max:'역할이 명확하고 혼자 깊이 집중할 수 있는 시간이 있을 때'},
+  {type:'협력 구조형', color:EC, colorB:EB, colorM:EM, colorD:ED,
+   desc:'팀과 함께 + 명확한 계획·구조 선호.',
+   members:['막스','겸'],
+   max:'팀과 긴밀하게 소통하며 체계적으로 진행될 때'},
+  {type:'독립 자율형', color:IC, colorB:IB, colorM:IM, colorD:ID,
+   desc:'혼자 집중 + 자유로운 탐색 선호.',
+   members:['비크'],
+   max:'자율적으로 문제를 정의하고 해결할 수 있을 때'},
+  {type:'협력 유연형', color:RC, colorB:RB, colorM:RM, colorD:RD,
+   desc:'팀과 함께 + 유연한 방식 선호.',
+   members:['조이'],
+   max:'팀과 함께 유연하게 문제를 풀어갈 때'},
+];
+document.getElementById('env-grid').innerHTML=envTypes.map(e=>`
+<div class="env-card" style="background:${e.colorB};border-color:${e.colorM}">
+  <div class="env-title" style="color:${e.colorD}">${e.type}</div>
+  <div class="env-desc" style="color:${e.color}">${e.desc}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">
+    ${e.members.map(n=>`<span style="font-size:10px;padding:2px 7px;border-radius:99px;font-weight:500;background:white;color:${e.color};border:1px solid ${e.colorM}">${n}</span>`).join('')}
+  </div>
+  <div style="font-size:10px;color:${e.color};opacity:.7;font-style:italic">${e.max}</div>
+</div>`).join('');
+
+document.getElementById('culture-grid').innerHTML=`
+<div class="mot-row">
+  <div class="mot-lbl">업무 스타일</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">독립 집중 (8명)</span>
+    <span class="mot-chip" style="background:${EB};color:${EC};border-color:${EM}">협력 (3명)</span>
+  </div>
+</div>
+<div class="mot-row">
+  <div class="mot-lbl">구조 선호</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">계획·구조 선호 (9명)</span>
+    <span class="mot-chip" style="background:${IB};color:${IC};border-color:${IM}">자율 탐색 (2명)</span>
+  </div>
+</div>
+<div class="mot-row">
+  <div class="mot-lbl">방향 욕구</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">명확한 방향 필요 (10명)</span>
+    <span class="mot-chip" style="background:#F5F3FF;color:#7C3AED;border-color:#DDD6FE}">스스로 설정 (비크)</span>
+  </div>
+</div>
+<div class="mot-row" style="border:none">
+  <div class="mot-lbl">팀 분위기</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:#F5F6FA;color:#3A3D4A;border-color:#E8EAF2">심리적 안전감 + 결과 중심이 동시에 필요한 팀</span>
+  </div>
+</div>`;
+
+/* ═══ 섹션 4: 소통·의사결정 ═══ */
+const axes=[
+  {q:'채널 선호',lL:'비동기',lR:'동기',nL:9,nR:1,cL:SC,cR:IC,note:'비동기: 로·정우·막스·브루노·비크·유진·조이·겸·쏠 / 동기·혼합: 이든'},
+  {q:'전달 방식',lL:'간결형',lR:'맥락풍부',nL:8,nR:3,cL:EC,cR:RC,note:'간결: 로·정우·브루노·비크·유진·리야·쏠·이든 / 맥락풍부: 막스·겸·조이'},
+  {q:'소통 초점',lL:'업무 중심',lR:'관계 중심',nL:9,nR:2,cL:SC,cR:RC,note:'업무: 대부분 / 관계: 겸·쏠'},
+];
+document.getElementById('comm-axes').innerHTML=axes.map(a=>`
+<div class="ax-wrap">
+  <div class="ax-lbl">${a.q}</div>
+  <div class="ax-row">
+    <div class="ax-l">${a.lL}</div>
+    <div class="ax-track"><div class="ax-mid"></div><div class="ax-fl" style="width:${a.nL/11*50}%;background:${a.cL}">${a.nL}명</div><div class="ax-fr" style="width:${a.nR/11*50}%;background:${a.cR}">${a.nR}명</div></div>
+    <div class="ax-r">${a.lR}</div>
+  </div>
+  <div class="ax-note">${a.note}</div>
+</div>`).join('');
+
+const decD=[{l:'데이터 중심',v:7,c:SC},{l:'직관 실행',v:3,c:IC},{l:'합의 중심',v:1,c:RC}];
+new Chart(document.getElementById('dec-chart'),{type:'bar',data:{labels:decD.map(d=>d.l),datasets:[{data:decD.map(d=>d.v),backgroundColor:decD.map(d=>d.c),borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:11}}},y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{stepSize:1,font:{size:10}},max:9}}}});
+document.getElementById('dec-legend').innerHTML=decD.map(d=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:${d.c};flex-shrink:0"></span>${d.l} ${d.v}명</span>`).join('');
+
+const collabD=[{l:'지원형',v:7,c:EC},{l:'주도형',v:3,c:SC},{l:'독립형',v:2,c:IC}];
+new Chart(document.getElementById('collab-chart'),{type:'bar',data:{labels:collabD.map(d=>d.l),datasets:[{data:collabD.map(d=>d.v),backgroundColor:collabD.map(d=>d.c),borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:11}}},y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{stepSize:1,font:{size:10}},max:9}}}});
+document.getElementById('collab-legend').innerHTML=collabD.map(d=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:${d.c};flex-shrink:0"></span>${d.l} ${d.v}명</span>`).join('');
+
+document.getElementById('feedback-grid').innerHTML=`
+<div class="mot-row">
+  <div class="mot-lbl">줄 때</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">직접·명확형 (로·비크·이든)</span>
+    <span class="mot-chip" style="background:${EB};color:${EC};border-color:${EM}">맥락 포함형 (막스·겸·조이)</span>
+    <span class="mot-chip" style="background:${IB};color:${IC};border-color:${IM}">에너지 불어넣기형 (브루노)</span>
+  </div>
+</div>
+<div class="mot-row">
+  <div class="mot-lbl">받을 때</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">논리 근거 필요 (데이터형)</span>
+    <span class="mot-chip" style="background:${IB};color:${IC};border-color:${IM}">빠르게 흡수 (직관형)</span>
+    <span class="mot-chip" style="background:${EB};color:${EC};border-color:${EM}">팀 합의 중시 (합의형)</span>
+  </div>
+</div>
+<div class="mot-row" style="border:none">
+  <div class="mot-lbl">인정할 때</div>
+  <div class="mot-chips">
+    <span class="mot-chip" style="background:${EB};color:${EC};border-color:${EM}">결과 인정형 (로·이든·정우·브루노·리야)</span>
+    <span class="mot-chip" style="background:${RB};color:${RC};border-color:${RM}">과정 인정형 (조이·겸·쏠·막스)</span>
+    <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">비공개 인정형 (비크·유진)</span>
+  </div>
+</div>`;
+
+/* ═══ 섹션 5: 성장·동기 ═══ */
+const motD=[{l:'내재적+성장',v:3,c:SC},{l:'내재적+문제해결',v:2,c:EC},{l:'내재적+탐구',v:2,c:IC},{l:'내재적+사람/함께',v:2,c:RC},{l:'내재적+도전',v:2,c:'#7C3AED'},{l:'내재적+자기확신',v:2,c:'#0891B2'}];
+new Chart(document.getElementById('mot-chart'),{type:'doughnut',data:{labels:motD.map(d=>d.l),datasets:[{data:motD.map(d=>d.v),backgroundColor:motD.map(d=>d.c),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'60%'}});
+document.getElementById('mot-legend').innerHTML=motD.map(d=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:${d.c};flex-shrink:0"></span>${d.l} ${d.v}명</span>`).join('');
+
+const learnD=[{l:'실전형',v:4,c:SC},{l:'탐구형',v:3,c:IC},{l:'구조형',v:2,c:EC},{l:'협력형',v:2,c:RC}];
+new Chart(document.getElementById('learn-chart'),{type:'doughnut',data:{labels:learnD.map(d=>d.l),datasets:[{data:learnD.map(d=>d.v),backgroundColor:learnD.map(d=>d.c),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'60%'}});
+document.getElementById('learn-legend').innerHTML=learnD.map(d=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:${d.c};flex-shrink:0"></span>${d.l} ${d.v}명</span>`).join('');
+
+document.getElementById('learn-trigger-grid').innerHTML=`
+<div class="mot-row"><div class="mot-lbl">배움 트리거</div><div class="mot-chips">
+  <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">한계 도달 (로·이든)</span>
+  <span class="mot-chip" style="background:${IB};color:${IC};border-color:${IM}">새로운 자극 (비크·정우·유진)</span>
+  <span class="mot-chip" style="background:${RB};color:${RC};border-color:${RM}">관계·협력 (막스·겸·쏠·조이)</span>
+  <span class="mot-chip" style="background:${EB};color:${EC};border-color:${EM}">도전·실패 (브루노·리야)</span>
+</div></div>
+<div class="mot-row" style="border:none"><div class="mot-lbl">인정 유형</div><div class="mot-chips">
+  <span class="mot-chip" style="background:${EB};color:${EC};border-color:${EM}">결과 인정 (로·정우·브루노·리야·이든)</span>
+  <span class="mot-chip" style="background:${RB};color:${RC};border-color:${RM}">과정 인정 (조이·겸·쏠)</span>
+  <span class="mot-chip" style="background:#F5F3FF;color:#7C3AED;border-color:#DDD6FE}">발전 인정 (막스)</span>
+  <span class="mot-chip" style="background:${SB};color:${SC};border-color:${SM}">비공개 인정 (비크·유진)</span>
+</div></div>`;
+
+const failureD=[
+  {type:'분석형', desc:'원인을 깊이 분석 후 다음 전략 수립. 분석에 오래 머무는 경향.', members:'로·정우·비크·유진·이든·조이', c:SC, cb:SB, cm:SM},
+  {type:'재도전형', desc:'빠르게 수용하고 다시 시도. 분석보다 행동이 먼저.', members:'브루노·리야', c:IC, cb:IB, cm:IM},
+  {type:'수용형', desc:'받아들이고 관계 안에서 처리. 팀과 함께 소화.', members:'막스·겸·쏠', c:RC, cb:RB, cm:RM},
+];
+document.getElementById('failure-grid').innerHTML=failureD.map(f=>`
+<div style="padding:10px;background:${f.cb};border-radius:8px;margin-bottom:8px;border:1px solid ${f.cm}">
+  <div style="font-size:11px;font-weight:700;color:${f.c};margin-bottom:3px">${f.type}</div>
+  <div style="font-size:11px;color:${f.c};opacity:.85;line-height:1.5;margin-bottom:4px">${f.desc}</div>
+  <div style="font-size:10px;color:${f.c};opacity:.65">${f.members}</div>
+</div>`).join('');
+
+/* ═══ 섹션 6: 교차 분석 ═══ */
+const crossCards=[
+  {
+    num:'교차 #1', numC:SC, numCB:SB, numCM:SM,
+    q:'Strategic 강점 × 모호함 트리거',
+    src:'섹션 1 × 섹션 2',
+    sub:'방향을 만드는 역량이 강할수록, 방향이 없을 때 그 역량 자체가 봉쇄된다',
+    members:[
+      {name:'비크',av:SB,avC:SC,detail:'S 18pt — 팀 내 최고'},
+      {name:'로',  av:SB,avC:SC,detail:'S 13pt'},
+      {name:'이든',av:EB,avC:EC,detail:'S 12pt'},
+      {name:'유진',av:SB,avC:SC,detail:'S·I 11pt'},
+      {name:'막스',av:EB,avC:EC,detail:'S 9pt + 모호함 1위'},
+      {name:'조이',av:SB,avC:SC,detail:'S 9pt + 인정부재 1위'},
+    ],
+    why:'Strategic 도메인은 구조와 방향에서 에너지를 얻습니다. 방향이 없으면 이 6명은 단순히 불편한 게 아니라 자신의 핵심 역량이 작동하지 않는 상태가 됩니다. 이 팀에서 방향 전환이 느리면 왜 퍼포먼스가 급락하는지를 설명하는 조합입니다.',
+    scenario:'방향 전환 공지가 늦거나 이유 없이 바뀌면, 이 6명이 동시에 에너지를 잃습니다. 각자 열심히 하고 있는데 팀 아웃풋이 기대보다 낮은 상황이 반복됩니다.',
+    action:'방향 변경 시 이유 + 새 방향 + 내 역할, 세 가지를 동시에 공유하세요.',
+    actionC:'#166534', actionCB:'#F0FDF4', actionCM:'#BBF7D0',
+  },
+  {
+    num:'교차 #2', numC:IC, numCB:IB, numCM:IM,
+    q:'독립 몰입형 × 모호함 트리거',
+    src:'섹션 3 × 섹션 2',
+    sub:'혼자 깊이 파고드는 팀인데, 방향이 없으면 그 힘이 어디로 향해야 할지 모른다',
+    members:[
+      {name:'로',  av:SB,avC:SC,detail:'독립구조형 + 모호함'},
+      {name:'정우',av:IB,avC:IC,detail:'독립구조형 + 모호함 1위'},
+      {name:'브루노',av:IB,avC:IC,detail:'독립구조형 + 과부하'},
+      {name:'비크',av:SB,avC:SC,detail:'독립자율형 + 통제상실'},
+      {name:'유진',av:SB,avC:SC,detail:'독립구조형 + 모호함 1위'},
+      {name:'이든',av:EB,avC:EC,detail:'독립구조형 + 모호함 1위'},
+      {name:'리야',av:EB,avC:EC,detail:'독립구조형 + 과부하'},
+      {name:'쏠',  av:RB,avC:RC,detail:'독립구조형 + 과부하·갈등'},
+    ],
+    why:'독립 몰입이 강하다는 것은 혼자 있는 시간이 에너지원이라는 뜻입니다. 그런데 방향이 없으면 그 혼자 집중하는 시간이 공회전이 됩니다. 개인 퍼포먼스는 높은데 팀 아웃풋이 맞물리지 않는 상황의 구조적 원인입니다.',
+    scenario:'스프린트 중반에 방향이 바뀌면, 각자 열심히 하고 있던 작업이 무효가 됩니다. 개인적으로는 지쳤는데 팀으로서는 앞으로 나아가지 못하는 패턴이 반복됩니다.',
+    action:'스프린트 시작 전 방향·역할·완성 기준을 명확히 정의하고, 변경 시 즉시 공유하는 프로세스를 만드세요.',
+    actionC:'#166534', actionCB:'#F0FDF4', actionCM:'#BBF7D0',
+  },
+  {
+    num:'교차 #3', numC:'#2563EB', numCB:'#EFF6FF', numCM:'#BFDBFE',
+    q:'데이터 중심 (7명) × 직관 실행형 (3명)',
+    src:'섹션 4 내부',
+    sub:'같은 회의에서 한쪽은 아직 근거가 부족하고, 다른 쪽은 이미 실행해야 할 때다',
+    members:[
+      {name:'로',  av:SB,avC:SC,detail:'데이터 중심'},
+      {name:'정우',av:IB,avC:IC,detail:'데이터 중심'},
+      {name:'유진',av:SB,avC:SC,detail:'데이터 중심'},
+      {name:'이든',av:EB,avC:EC,detail:'데이터 중심'},
+      {name:'브루노',av:IB,avC:IC,detail:'직관 실행'},
+      {name:'비크',av:SB,avC:SC,detail:'직관 실행'},
+      {name:'리야',av:EB,avC:EC,detail:'직관 실행'},
+    ],
+    why:'의견 충돌이 아닙니다. 결정 속도와 방식의 충돌입니다. 데이터형은 근거가 충분해야 결정이 나고, 직관형은 감각적으로 충분하면 바로 실행합니다. 이 차이를 모르면 같은 상황에서 반복적으로 마찰이 생깁니다.',
+    scenario:'회의에서 같은 안건을 두고 합의가 안 되거나, 직관형이 먼저 실행해버리거나, 결정이 났는데도 불만이 남는 상황이 반복됩니다.',
+    action:'회의 시작 전 "이번 결정은 빠르게 가요 vs 데이터 더 보고 싶어요"를 먼저 합의하세요.',
+    actionC:'#1E40AF', actionCB:'#EFF6FF', actionCM:'#BFDBFE',
+  },
+];
+
+document.getElementById('cross-cards').innerHTML=crossCards.map(cc=>`
+<div class="cross-card">
+  <div class="cross-head">
+    <span class="cross-num" style="background:${cc.numCB};color:${cc.numC};border:1px solid ${cc.numCM}">${cc.num}</span>
+    <div>
+      <div class="cross-q">${cc.q}</div>
+      <div class="cross-sub">${cc.sub}</div>
+      <div style="font-size:10px;color:#8A8FA8;margin-top:3px;font-family:'Geist Mono',monospace">${cc.src}</div>
+    </div>
+  </div>
+  <div class="cross-body">
+    <div class="cross-left">
+      <div style="font-family:'Geist Mono',monospace;font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:#8A8FA8;margin-bottom:8px">해당 팀원</div>
+      ${cc.members.map(m=>`<div class="cross-member-row"><div class="cross-av" style="background:${m.av};color:${m.avC}">${m.name[0]}</div><div class="cross-nm">${m.name}</div><div class="cross-dt">${m.detail}</div></div>`).join('')}
+    </div>
+    <div class="cross-right">
+      <div class="cross-why">${cc.why}</div>
+      <div style="font-size:10px;font-weight:600;color:#8A8FA8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;font-family:'Geist Mono',monospace">팀에서 실제로 일어나는 시나리오</div>
+      <div class="cross-scenario">${cc.scenario}</div>
+      <div style="font-size:10px;font-weight:600;color:#8A8FA8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;font-family:'Geist Mono',monospace">팀이 당장 할 수 있는 것</div>
+      <div class="cross-action" style="background:${cc.actionCB};color:${cc.actionC};border:1px solid ${cc.actionCM}">✓ ${cc.action}</div>
+    </div>
+  </div>
+</div>`).join('');
+
+/* ═══ 섹션 7: 관계 네트워크 맵 ═══ */
+const NN=[
+  {id:'로',   f:SB,s:SC,r:22,x:185,y:100},
+  {id:'정우', f:IB,s:IC,r:17,x:105,y:200},
+  {id:'막스', f:EB,s:EC,r:19,x:280,y:185},
+  {id:'브루노',f:IB,s:IC,r:22,x:460,y:135},
+  {id:'비크', f:SB,s:SC,r:22,x:330,y:68},
+  {id:'유진', f:SB,s:SC,r:16,x:448,y:238},
+  {id:'조이', f:SB,s:SC,r:16,x:178,y:300},
+  {id:'리야', f:EB,s:EC,r:17,x:548,y:212},
+  {id:'겸',   f:IB,s:IC,r:20,x:352,y:330},
+  {id:'쏠',   f:RB,s:RC,r:21,x:255,y:378},
+  {id:'이든', f:EB,s:EC,r:22,x:458,y:352},
+];
+const NE=[
+  {s:'비크',t:'이든',tp:'synergy',w:3},{s:'비크',t:'로',tp:'synergy',w:3},
+  {s:'비크',t:'브루노',tp:'synergy',w:3},{s:'비크',t:'쏠',tp:'synergy',w:3},
+  {s:'이든',t:'브루노',tp:'synergy',w:3},{s:'이든',t:'쏠',tp:'synergy',w:3},
+  {s:'로',t:'겸',tp:'synergy',w:3},{s:'브루노',t:'쏠',tp:'synergy',w:3},
+  {s:'막스',t:'겸',tp:'synergy',w:2},{s:'이든',t:'리야',tp:'synergy',w:2},
+  {s:'비크',t:'정우',tp:'cover',w:3},{s:'비크',t:'막스',tp:'cover',w:3},
+  {s:'비크',t:'겸',tp:'cover',w:3},{s:'이든',t:'쏠',tp:'cover',w:3},
+  {s:'이든',t:'브루노',tp:'cover',w:3},{s:'이든',t:'리야',tp:'cover',w:3},
+  {s:'쏠',t:'로',tp:'cover',w:3},{s:'브루노',t:'조이',tp:'cover',w:3},
+  {s:'로',t:'정우',tp:'cover',w:3},{s:'로',t:'막스',tp:'cover',w:2},
+  {s:'겸',t:'조이',tp:'cover',w:2},{s:'막스',t:'쏠',tp:'cover',w:2},
+  {s:'이든',t:'로',tp:'trigger',w:2},{s:'로',t:'비크',tp:'trigger',w:3},
+  {s:'브루노',t:'쏠',tp:'trigger',w:3},{s:'비크',t:'조이',tp:'trigger',w:3},
+  {s:'이든',t:'브루노',tp:'trigger',w:2},{s:'비크',t:'정우',tp:'trigger',w:2},
+  {s:'막스',t:'비크',tp:'comm',w:3},{s:'겸',t:'비크',tp:'comm',w:3},
+  {s:'겸',t:'브루노',tp:'comm',w:3},{s:'막스',t:'브루노',tp:'comm',w:3},
+  {s:'비크',t:'이든',tp:'comm',w:2},{s:'조이',t:'비크',tp:'comm',w:2},
+  {s:'로',t:'막스',tp:'collab',w:3},{s:'로',t:'겸',tp:'collab',w:3},
+  {s:'이든',t:'막스',tp:'collab',w:3},{s:'이든',t:'겸',tp:'collab',w:2},
+  {s:'브루노',t:'겸',tp:'collab',w:2},{s:'이든',t:'쏠',tp:'collab',w:2},
+];
+const TS={
+  synergy:{c:'#059669',d:'',a:false},
+  cover:  {c:'#7C3AED',d:'',a:true},
+  trigger:{c:'#DC2626',d:'5,3',a:true},
+  comm:   {c:'#D97706',d:'3,3',a:false},
+  collab: {c:'#2563EB',d:'',a:true},
+};
+const svgEl=d3.select('#net-svg');
+svgEl.append('defs').html(`
+  <marker id="mt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#DC2626" stroke-width="1.5" stroke-linecap="round"/></marker>
+  <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round"/></marker>
+  <marker id="mv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/></marker>
+`);
+const eG=svgEl.append('g'),nG=svgEl.append('g');
+let aN=null,aT='all';
+function nid(id){return NN.find(n=>n.id===id)}
+function ep(e){
+  const s=nid(e.s),t=nid(e.t),dx=t.x-s.x,dy=t.y-s.y,d=Math.sqrt(dx*dx+dy*dy);
+  const x1=s.x+dx/d*s.r,y1=s.y+dy/d*s.r,x2=t.x-dx/d*t.r,y2=t.y-dy/d*t.r;
+  const mx=(x1+x2)/2-dy*.1,my=(y1+y2)/2+dx*.1;
+  return`M${x1},${y1} Q${mx},${my} ${x2},${y2}`;
+}
+function vis(e){if(aT!=='all'&&e.tp!==aT)return false;if(aN)return e.s===aN||e.t===aN;return true}
+function rnet(){
+  const vids=new Set();
+  if(aN){vids.add(aN);NE.filter(e=>e.s===aN||e.t===aN).forEach(e=>{vids.add(e.s);vids.add(e.t)})}
+  eG.selectAll('path').data(NE).join('path')
+    .attr('d',ep).attr('fill','none')
+    .attr('stroke',d=>TS[d.tp].c)
+    .attr('stroke-width',d=>d.w*.65)
+    .attr('stroke-dasharray',d=>TS[d.tp].d)
+    .attr('marker-end',d=>TS[d.tp].a?`url(#m${d.tp==='trigger'?'t':d.tp==='collab'?'c':'v'})`:'')
+    .attr('opacity',d=>vis(d)?.72:0)
+    .attr('pointer-events','none');
+  nG.selectAll('g.nn').data(NN,d=>d.id)
+    .join(en=>{
+      const g=en.append('g').attr('class','nn').style('cursor','pointer');
+      g.append('circle');g.append('text');
+      g.on('click',(_,d)=>{
+        if(aN===d.id){aN=null;closeNodePanel();}
+        else{aN=d.id;showNodePanel(d);}
+        rnet();
+      });
+      return g;
+    })
+    .attr('transform',d=>`translate(${d.x},${d.y})`)
+    .attr('opacity',d=>!aN||vids.has(d.id)?1:.2)
+    .each(function(d){
+      const g=d3.select(this);
+      g.select('circle').attr('r',d.r).attr('fill',d.f).attr('stroke',d.s).attr('stroke-width',d.id===aN?2.5:1.5);
+      g.select('text').attr('text-anchor','middle').attr('dominant-baseline','central')
+        .attr('font-size',d.r>18?11:10).attr('font-weight','600').attr('fill',d.s).attr('font-family','Geist,sans-serif').text(d.id);
+    });
+}
+rnet();
+
+function showNodePanel(d){
+  const m=members.find(x=>x.name===d.id);
+  if(!m)return;
+  const mx=Math.max(m.s,m.e,m.i,m.r);
+  const coverCount=NE.filter(e=>e.s===d.id).length;
+  const coveredCount=NE.filter(e=>e.t===d.id).length;
+  document.getElementById('np-content').innerHTML=`
+    <div class="np-name">${m.name}</div>
+    <div class="np-domain">${m.dom} · ${mx}pt</div>
+    <div style="margin-bottom:10px">
+      <div style="display:flex;height:8px;border-radius:3px;overflow:hidden;gap:1px">
+        ${m.s>0?`<div style="width:${m.s/(m.s+m.e+m.i+m.r)*100}%;background:${SC}"></div>`:''}
+        ${m.e>0?`<div style="width:${m.e/(m.s+m.e+m.i+m.r)*100}%;background:${EC}"></div>`:''}
+        ${m.i>0?`<div style="width:${m.i/(m.s+m.e+m.i+m.r)*100}%;background:${IC}"></div>`:''}
+        ${m.r>0?`<div style="width:${m.r/(m.s+m.e+m.i+m.r)*100}%;background:${RC}"></div>`:''}
+      </div>
+    </div>
+    <div class="np-row"><span class="np-lbl">트리거</span><span class="np-val">${m.trigger.join(', ')}</span></div>
+    <div class="np-row"><span class="np-lbl">반응</span><span class="np-val">${m.reaction}</span></div>
+    <div class="np-row"><span class="np-lbl">회복</span><span class="np-val">${m.recovery}형</span></div>
+    <div class="np-row"><span class="np-lbl">커버</span><span class="np-val" style="color:${m.noCover?'#DC2626':'#059669'}">${m.noCover?'없음':m.cover}</span></div>
+    <div class="np-row"><span class="np-lbl">환경</span><span class="np-val">${m.env}</span></div>
+    <div class="np-row"><span class="np-lbl">소통</span><span class="np-val">${m.comm}</span></div>
+    <div class="np-row"><span class="np-lbl">의사결정</span><span class="np-val">${m.dec}</span></div>
+    <div class="np-row"><span class="np-lbl">동기</span><span class="np-val">${m.mot}</span></div>
+    <div class="np-row" style="border:none"><span class="np-lbl">학습</span><span class="np-val">${m.learn}</span></div>
+  `;
+  document.getElementById('node-panel').classList.add('on');
+  document.getElementById('net-info').textContent=`${d.id} — 커버하는 관계 ${coverCount}개 · 커버받는 관계 ${coveredCount}개`;
+}
+
+function closeNodePanel(){
+  document.getElementById('node-panel').classList.remove('on');
+  aN=null;
+  document.getElementById('net-info').textContent='노드를 클릭하면 해당 팀원의 프로파일이 열립니다';
+  rnet();
+}
+
+document.getElementById('net-filters').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-t]');if(!btn)return;
+  aT=btn.dataset.t;aN=null;closeNodePanel();
+  document.querySelectorAll('.net-btn').forEach(b=>{b.classList.remove('on')});
+  btn.classList.add('on');
+  const cnt=aT==='all'?NE.length:NE.filter(e=>e.tp===aT).length;
+  document.getElementById('net-info').textContent=`${btn.textContent} — ${cnt}개 엣지 표시 중`;
+  rnet();
+});
+</script>
+</body>
+</html>
