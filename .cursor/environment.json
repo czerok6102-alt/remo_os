@@ -1,0 +1,16 @@
+{
+  "name": "REMO OS Dashboard",
+  "terminals": [
+    {
+      "name": "static-server",
+      "command": "python3 -m http.server 8000 --bind 0.0.0.0",
+      "description": "Serves the static REMO OS dashboard. Open http://localhost:8000/ and click the HTML file, or go directly to http://localhost:8000/REMO_OS_%ED%8C%80%EC%A0%84%EC%B2%B4%EB%B6%84%EC%84%9D_v3.html"
+    }
+  ],
+  "ports": [
+    {
+      "name": "dashboard",
+      "port": 8000
+    }
+  ]
+}
